@@ -22,9 +22,11 @@ bun run watch       # rebuild on change
 bun run check       # typecheck and unit tests
 ```
 
-The wasm build needs the `wasm32-unknown-unknown` target and the
-`wasm-bindgen` CLI of the version `crates/ext-core` pins
-(`scripts/wasm.sh` says which). Load `dist/` with **Load unpacked** on
+The wasm build needs the `wasm32-unknown-unknown` target, a clang that can
+emit wasm32 (`ring` compiles C for that target), and the `wasm-bindgen` CLI
+of the version `crates/ext-core` pins (`scripts/wasm.ts` says which). On
+Windows install LLVM (`scoop install llvm` or `winget install LLVM.LLVM`);
+Visual Studio's clang cannot target wasm32. Load `dist/` with **Load unpacked** on
 `brave://extensions` (or `chrome://extensions`) with Developer mode on: the
 vault page opens for first run. The build writes `manifest-key.txt` into the
 manifest's `key`, which fixes the id at `jhocodkhpifjndffenppfmdkmiolngal`.
