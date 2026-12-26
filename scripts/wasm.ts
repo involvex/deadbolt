@@ -4,9 +4,12 @@
 //   bun scripts/wasm.ts <crate dir> <out dir>
 // e.g. `bun scripts/wasm.ts crates/send-web site/src/receive/wasm`.
 // Paths are relative to the repository root. Needs the wasm32-unknown-unknown
-// target and wasm-bindgen-cli of the exact version the crate pins:
+// target, a clang that can emit wasm32 (ring compiles C for that target), and
+// wasm-bindgen-cli of the exact version the crate pins:
 //   rustup target add wasm32-unknown-unknown
 //   cargo install wasm-bindgen-cli --version <pinned> --locked
+// Windows: LLVM from scoop (`scoop install llvm`) or the official installer;
+// Visual Studio's clang cannot target wasm32.
 
 import fs from "node:fs"
 import os from "node:os"
@@ -15,6 +18,60 @@ import path from "node:path"
 function fail(message: string, code = 1): never {
   console.error(message)
   process.exit(code)
+}
+
+function clangSupportsWasm32(clangPath: string): boolean {
+  const run = Bun.spawnSync([clangPath, "-print-targets"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  if (run.exitCode !== 0) return false
+  return /\bwasm32\b/.test(new TextDecoder().decode(run.stdout))
+}
+
+function clangOnPath(pathEnv: string): string | null {
+  const name = process.platform === "win32" ? "clang.exe" : "clang"
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (!dir) continue
+    const candidate = path.join(dir, name)
+    if (fs.existsSync(candidate) && clangSupportsWasm32(candidate)) return candidate
+  }
+  return null
+}
+
+function windowsLlvmBinDirs(): string[] {
+  const home = os.homedir()
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files"
+  const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)"
+  const dirs: string[] = []
+  for (const prefix of [process.env.LLVM_PATH, process.env.LLVM, process.env.LIBCLANG_PATH]) {
+    if (!prefix) continue
+    dirs.push(prefix, path.join(prefix, "bin"))
+  }
+  dirs.push(
+    path.join(programFiles, "LLVM", "bin"),
+    path.join(programFilesX86, "LLVM", "bin"),
+    path.join(home, "scoop", "apps", "llvm", "current", "bin"),
+  )
+  return dirs
+}
+
+function ensureWasmClang(env: Record<string, string | undefined>, pathKey: string) {
+  const pathEnv = env[pathKey] ?? ""
+  if (clangOnPath(pathEnv)) return
+  if (process.platform === "win32") {
+    for (const dir of windowsLlvmBinDirs()) {
+      const clang = path.join(dir, "clang.exe")
+      if (fs.existsSync(clang) && clangSupportsWasm32(clang)) {
+        env[pathKey] = `${dir}${path.delimiter}${pathEnv}`
+        return
+      }
+    }
+    fail(
+      "clang with a wasm32 target is needed to compile ring for wasm32-unknown-unknown.\n" +
+        "Install LLVM (scoop install llvm, or winget install LLVM.LLVM) and put clang on PATH.",
+    )
+  }
 }
 
 const args = process.argv.slice(2)
@@ -51,6 +108,7 @@ const env: Record<string, string | undefined> = {
   ...process.env,
   [pathKey]: currentPath ? `${currentPath}${path.delimiter}${cargoBin}` : cargoBin,
 }
+ensureWasmClang(env, pathKey)
 
 let haveVersion = ""
 try {

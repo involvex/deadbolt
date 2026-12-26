@@ -1,5 +1,5 @@
 // The vault's worker, owned by the offscreen document: it loads the Rust
-// device (crates/ext-core, built into wasm/ by scripts/wasm.sh), reads its
+// device (crates/ext-core, built into wasm/ by scripts/wasm.ts), reads its
 // files from IndexedDB, writes each batch of changes back in one
 // transaction, and answers requests. The unlocked vault lives in this
 // worker's memory and nowhere else: ending the worker locks it.

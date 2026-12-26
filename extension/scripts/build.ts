@@ -20,7 +20,7 @@ const root = join(import.meta.dir, "..")
 // browser only through it.
 //
 // The extension's vault is crates/ext-core built to WebAssembly into wasm/
-// (scripts/wasm.sh); a build makes it when it's missing, or with --wasm.
+// (scripts/wasm.ts); a build makes it when it's missing, or with --wasm.
 const e2eArg = process.argv.indexOf("--e2e")
 const deviceArg = process.argv.indexOf("--e2e-device")
 const e2e = e2eArg > 0 ? process.argv[e2eArg + 1] : deviceArg > 0 ? process.argv[deviceArg + 1] : undefined
@@ -39,8 +39,11 @@ const wasmDir = join(root, "wasm")
 /** crates/ext-core as wasm/, built when it's missing (or always with --wasm). */
 async function buildWasm() {
   if (!process.argv.includes("--wasm") && (await Bun.file(join(wasmDir, "deadbolt_ext_core_bg.wasm")).exists())) return
-  const built = Bun.spawnSync(["sh", join(root, "..", "scripts", "wasm.sh"), "crates/ext-core", "extension/wasm"], { stdout: "inherit", stderr: "inherit" })
-  if (!built.success) throw new Error("building crates/ext-core to wasm failed (scripts/wasm.sh)")
+  const built = Bun.spawnSync(
+    [process.execPath, join(root, "..", "scripts", "wasm.ts"), "crates/ext-core", "extension/wasm"],
+    { stdout: "inherit", stderr: "inherit" },
+  )
+  if (!built.success) throw new Error("building crates/ext-core to wasm failed (scripts/wasm.ts)")
 }
 // The iOS/iPadOS Safari extension talks to DeadboltSafari's native handler via sendNativeMessage.
 const safariEntries = ["background", "content", "popup"].map((name) => join(root, "src", "safari", `${name}.ts`))
